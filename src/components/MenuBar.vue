@@ -207,6 +207,9 @@ const menus = [
   {
     id: 'help', label: '帮助',
     items: () => [
+      { label: '检查更新…', act: 'check-update' },
+      { label: '启动时自动检查更新', act: 'auto-check-update-toggle', checked: state.autoCheckUpdate },
+      '-',
       { label: '关于 Notepad DL', act: 'about' }
     ]
   }
@@ -218,6 +221,7 @@ const state = reactive({
   toolbarVisible: true, bookmarkBarVisible: true,
   mdPreview: false,
   autoComplete: true,
+  autoCheckUpdate: true,
   langAuto: true, langId: 'plaintext'
 })
 

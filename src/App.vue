@@ -135,6 +135,7 @@ const treeVisible = ref(true)
 const funcVisible = ref(false)
 const minimapVisible = ref(true)
 const autoCompleteOn = ref(true)
+const autoCheckUpdateOn = ref(true)
 // SQL 补全缓存：表名（按连接失效）与 表→列（按需拉取）
 let sqlTablesConnId = null
 const sqlTablesCache = ref([])
@@ -168,6 +169,7 @@ function syncMenuBar() {
     bookmarkBarVisible: bookmarkBarVisible.value,
     mdPreview: previewOn.value,
     autoComplete: autoCompleteOn.value,
+    autoCheckUpdate: autoCheckUpdateOn.value,
     langAuto: !activeDoc.value?.overrideLang,
     langId: activeDoc.value?.langId || 'plaintext'
   })
@@ -1220,9 +1222,21 @@ const menuActionsRef = {
   'ui-zoom': (d) => zoomUi(d),
   'recents-clear': () => window.xpad.recentsClear(),
   'about': () => { window.xpad.getVersion().then((v) => toast(`Notepad DL v${v} — Electron + Vue 3 + CodeMirror 6`)); },
+  'check-update': () => { window.xpad.checkUpdate(true) },
+  'auto-check-update-toggle': (v) => {
+    autoCheckUpdateOn.value = typeof v === 'boolean' ? v : !autoCheckUpdateOn.value
+    window.xpad.setAutoCheckUpdate(autoCheckUpdateOn.value)
+    syncMenuBar()
+  },
+  'auto-check-update': (v) => {
+    autoCheckUpdateOn.value = !!v
+    syncMenuBar()
+  },
   // 主进程主动发来的提示（如大文件读取前的「正在打开」）
   'toast': (o) => {
-    if (o && o.msg) toast(o.msg, o.type, { key: o.key, sticky: o.sticky })
+    if (!o) return
+    if (o.close && o.key) { toastRef.value?.close(o.key); return }
+    if (o.msg) toast(o.msg, o.type, { key: o.key, sticky: o.sticky })
   },
   'new': () => newUntitled(),
   'open': () => openDialog(),
@@ -1327,6 +1341,7 @@ async function applyLoadedSettings() {
   if (typeof st.funcVisible === 'boolean') funcVisible.value = st.funcVisible
   if (typeof st.minimapVisible === 'boolean') minimapVisible.value = st.minimapVisible
   if (typeof st.autoComplete === 'boolean') autoCompleteOn.value = st.autoComplete
+  autoCheckUpdateOn.value = st.autoCheckUpdate !== false
   if (typeof st.toolbarVisible === 'boolean') toolbarVisible.value = st.toolbarVisible
   if (typeof st.bookmarkBarVisible === 'boolean') bookmarkBarVisible.value = st.bookmarkBarVisible
   // 插件启用状态

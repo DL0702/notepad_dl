@@ -58,5 +58,7 @@ contextBridge.exposeInMainWorld('xpad', {
   treeList: (p) => ipcRenderer.invoke('tree:list', { path: p }),
   keymapList: () => ipcRenderer.invoke('keymap:list'),
   keymapSet: (id, accel) => ipcRenderer.invoke('keymap:set', { id, accel }),
-  keymapResetAll: () => ipcRenderer.invoke('keymap:reset-all')
+  keymapResetAll: () => ipcRenderer.invoke('keymap:reset-all'),
+  checkUpdate: (manual) => ipcRenderer.invoke('update:check', { manual: !!manual }),
+  setAutoCheckUpdate: (on) => ipcRenderer.send('update:auto-check', !!on)
 })

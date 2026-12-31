@@ -1,11 +1,11 @@
 {
   "name": "notepad-dl",
   "productName": "Notepad DL",
-  "version": "1.0.27",
+  "version": "1.0.28",
   "description": "轻量级代码文本编辑器（类 Notepad++）",
   "main": "electron/main.cjs",
   "author": "dl",
-  "homepage": "https://github.com/dl/notepad-dl",
+  "homepage": "https://github.com/DL0702/notepad_dl",
   "license": "MIT",
   "scripts": {
     "dev:renderer": "vite",
@@ -16,7 +16,7 @@
     "dist:rpm": "node scripts/bump-version.cjs && node scripts/patch-multiuser-page.cjs && npm run build && electron-builder --linux dir --x64 && node scripts/make-rpm.cjs",
     "icon:win": "node scripts/make-icon.cjs",
     "icon:linux": "electron scripts/make-linux-icons.cjs",
-    "test": "node test-m3-core.cjs && node test-m3-bookmarks.cjs && node test-m4.cjs && node test-m5.cjs && node test-detect.cjs && node test-file-read.cjs && node test-lang-detect.cjs && node test-diff-util.cjs"
+    "test": "node test-m3-core.cjs && node test-m3-bookmarks.cjs && node test-m4.cjs && node test-m5.cjs && node test-detect.cjs && node test-file-read.cjs && node test-lang-detect.cjs && node test-diff-util.cjs && node test-update-check.cjs"
   },
   "build": {
     "appId": "com.dl.notepad-dl",

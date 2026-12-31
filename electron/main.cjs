@@ -4,6 +4,7 @@ const fs = require('fs')
 const { execFile } = require('child_process')
 const iconv = require('iconv-lite')
 const legacyDrop = require('./legacy-drop.cjs')
+const updateCheck = require('./update-check.cjs')
 
 // Linux 下以 root 运行时 Chromium 沙箱会直接拒绝启动（FATAL: Running as root without --no-sandbox），
 // 服务器/VNC 场景常以 root 登录桌面，这里自动降级为无沙箱模式
@@ -49,14 +50,16 @@ const settings = loadJson('settings.json', {
   recents: [], theme: 'dark', wrap: false, whitespace: false, fontSize: 14,
   treeVisible: true, funcVisible: false, treeRoot: '', minimapVisible: true,
   toolbarVisible: true, bookmarkBarVisible: true, keymap: {},
-  dbConnections: [], dbActiveId: null, plugins: {}
+  dbConnections: [], dbActiveId: null, plugins: {},
+  autoCheckUpdate: true, skipUpdateVersion: ''
 })
 const menuState = {
   theme: settings.theme, wrap: settings.wrap, whitespace: settings.whitespace,
   treeVisible: settings.treeVisible, funcVisible: settings.funcVisible,
   minimapVisible: settings.minimapVisible,
   toolbarVisible: settings.toolbarVisible, bookmarkBarVisible: settings.bookmarkBarVisible,
-  autoComplete: settings.autoComplete !== false
+  autoComplete: settings.autoComplete !== false,
+  autoCheckUpdate: settings.autoCheckUpdate !== false
 }
 
 // ---------- 快捷键注册表（可在「查看 → 快捷键设置…」中自定义） ----------
@@ -264,6 +267,165 @@ ipcMain.handle('app:confirm-close', () => {
 
 ipcMain.handle('app:version', () => app.getVersion())
 
+// ---------- 自动检查更新（GitHub Releases） ----------
+let updateCheckBusy = false
+let updateDownloadBusy = false
+
+function formatBytes(n) {
+  if (!n || n < 0) return ''
+  if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB'
+  return (n / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+function updateNotesText(info) {
+  const notes = (info.notes || '').replace(/\r\n/g, '\n').trim()
+  if (!notes) return '发布页：' + info.pageUrl
+  return notes.length > 800 ? notes.slice(0, 800) + '\n…' : notes
+}
+
+async function downloadAndOpenUpdate(info) {
+  if (!info.asset || !info.asset.url) {
+    await shell.openExternal(info.pageUrl || updateCheck.RELEASES_PAGE)
+    return
+  }
+  if (updateDownloadBusy) return
+  updateDownloadBusy = true
+  const dest = path.join(app.getPath('downloads'), info.asset.name)
+  send('toast', { msg: '正在下载 ' + info.asset.name + '…', key: 'update-dl', sticky: true })
+  try {
+    await updateCheck.downloadFile(info.asset.url, dest, (received, total) => {
+      const pct = total ? Math.min(100, Math.round(received * 100 / total)) + '%' : formatBytes(received)
+      send('toast', { msg: '正在下载更新 ' + pct, key: 'update-dl', sticky: true })
+    })
+    send('toast', { msg: '更新包已保存到下载文件夹', key: 'update-dl' })
+    if (process.platform === 'win32') {
+      const r = await dialog.showMessageBox(win, {
+        type: 'info',
+        title: '更新已下载',
+        message: '已下载 ' + info.asset.name,
+        detail: dest + '\n\n现在运行安装程序？安装前请先保存未保存的文档。',
+        buttons: ['立即安装', '打开下载文件夹', '稍后'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true
+      })
+      if (r.response === 0) await shell.openPath(dest)
+      else if (r.response === 1) shell.showItemInFolder(dest)
+    } else {
+      const r = await dialog.showMessageBox(win, {
+        type: 'info',
+        title: '更新已下载',
+        message: '已下载 ' + info.asset.name,
+        detail: dest + '\n\nLinux 请用包管理器升级，例如：\nsudo rpm -Uvh "' + dest + '"',
+        buttons: ['打开下载文件夹', '确定'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      })
+      if (r.response === 0) shell.showItemInFolder(dest)
+    }
+  } catch (e) {
+    send('toast', { msg: '下载更新失败：' + (e && e.message ? e.message : e), type: 'error', key: 'update-dl' })
+    await shell.openExternal(info.pageUrl || updateCheck.RELEASES_PAGE)
+  } finally {
+    updateDownloadBusy = false
+  }
+}
+
+async function promptUpdate(info, manual) {
+  const current = app.getVersion()
+  const size = info.asset && info.asset.size ? '（' + formatBytes(info.asset.size) + '）' : ''
+  const assetLine = info.asset ? ('安装包：' + info.asset.name + size) : '该发布未附带当前系统的安装包，可打开发布页下载。'
+  const r = await dialog.showMessageBox(win, {
+    type: 'info',
+    title: '发现新版本',
+    message: APP_NAME + ' ' + info.version + ' 可用',
+    detail: '当前版本：' + current + '\n' + assetLine + '\n\n' + updateNotesText(info),
+    buttons: info.asset ? ['下载更新', '打开发布页', '跳过此版本', '稍后'] : ['打开发布页', '跳过此版本', '稍后'],
+    defaultId: 0,
+    cancelId: info.asset ? 3 : 2,
+    noLink: true
+  })
+  if (info.asset) {
+    if (r.response === 0) await downloadAndOpenUpdate(info)
+    else if (r.response === 1) await shell.openExternal(info.pageUrl || updateCheck.RELEASES_PAGE)
+    else if (r.response === 2) {
+      settings.skipUpdateVersion = info.version
+      saveJson('settings.json', settings)
+    }
+  } else {
+    if (r.response === 0) await shell.openExternal(info.pageUrl || updateCheck.RELEASES_PAGE)
+    else if (r.response === 1) {
+      settings.skipUpdateVersion = info.version
+      saveJson('settings.json', settings)
+    }
+  }
+  if (manual) { /* 手动检查已经给出对话框 */ }
+}
+
+async function checkForUpdates({ manual } = {}) {
+  if (updateCheckBusy) {
+    if (manual) send('toast', { msg: '正在检查更新…', key: 'update-check' })
+    return { ok: false, busy: true }
+  }
+  updateCheckBusy = true
+  if (manual) send('toast', { msg: '正在检查更新…', key: 'update-check', sticky: true })
+  try {
+    const info = await updateCheck.fetchLatestRelease(process.platform)
+    const current = app.getVersion()
+    send('toast', { close: true, key: 'update-check' })
+    if (updateCheck.compareVersion(info.version, current) <= 0) {
+      if (manual) {
+        await dialog.showMessageBox(win, {
+          type: 'info',
+          title: '检查更新',
+          message: '当前已是最新版本',
+          detail: APP_NAME + ' ' + current,
+          buttons: ['确定'],
+          noLink: true
+        })
+      }
+      return { ok: true, upToDate: true, current, latest: info.version }
+    }
+    if (!manual && settings.skipUpdateVersion === info.version) {
+      return { ok: true, skipped: true, latest: info.version }
+    }
+    await promptUpdate(info, manual)
+    return { ok: true, upToDate: false, current, latest: info.version }
+  } catch (e) {
+    send('toast', { close: true, key: 'update-check' })
+    if (manual) {
+      const noRelease = e && e.code === 'NO_RELEASE'
+      await dialog.showMessageBox(win, {
+        type: noRelease ? 'info' : 'warning',
+        title: '检查更新',
+        message: noRelease ? '尚未发布可用的安装包' : '检查更新失败',
+        detail: noRelease
+          ? '请稍后再试，或打开发布页查看。'
+          : String(e && e.message ? e.message : e),
+        buttons: noRelease ? ['打开发布页', '确定'] : ['确定'],
+        defaultId: 0,
+        cancelId: noRelease ? 1 : 0,
+        noLink: true
+      }).then((r) => {
+        if (noRelease && r.response === 0) shell.openExternal(updateCheck.RELEASES_PAGE)
+      })
+    }
+    return { ok: false, error: String(e && e.message ? e.message : e) }
+  } finally {
+    updateCheckBusy = false
+  }
+}
+
+ipcMain.handle('update:check', (_e, opts) => checkForUpdates({ manual: !opts || opts.manual !== false }))
+ipcMain.on('update:auto-check', (_e, on) => {
+  settings.autoCheckUpdate = !!on
+  menuState.autoCheckUpdate = !!on
+  saveJson('settings.json', settings)
+  rebuildMenu()
+  send('auto-check-update', !!on)
+})
+
 // 是否以管理员身份运行（Windows）。这时普通权限的资源管理器不能把文件拖进窗口（系统的权限隔离，拖动时光标是「禁止」），
 // 界面据此给出「复制后粘贴」的替代办法。管理员令牌里带高完整性级别 S-1-16-12288（SYSTEM 是 16384），输出与界面语言无关；只查一次
 let elevatedQuery = null
@@ -344,7 +506,7 @@ ipcMain.handle('settings:load', () => settings)
 
 ipcMain.on('settings:save', (_e, patch) => {
   if (!patch || typeof patch !== 'object') return
-  for (const k of ['theme', 'wrap', 'whitespace', 'fontSize', 'uiFontSize', 'treeVisible', 'funcVisible', 'treeRoot', 'minimapVisible', 'toolbarVisible', 'bookmarkBarVisible', 'dbConnections', 'dbActiveId', 'plugins', 'autoComplete']) {
+  for (const k of ['theme', 'wrap', 'whitespace', 'fontSize', 'uiFontSize', 'treeVisible', 'funcVisible', 'treeRoot', 'minimapVisible', 'toolbarVisible', 'bookmarkBarVisible', 'dbConnections', 'dbActiveId', 'plugins', 'autoComplete', 'autoCheckUpdate', 'skipUpdateVersion']) {
     if (k in patch) settings[k] = patch[k]
   }
   menuState.theme = settings.theme
@@ -356,6 +518,7 @@ ipcMain.on('settings:save', (_e, patch) => {
   menuState.toolbarVisible = settings.toolbarVisible
   menuState.bookmarkBarVisible = settings.bookmarkBarVisible
   menuState.autoComplete = settings.autoComplete !== false
+  menuState.autoCheckUpdate = settings.autoCheckUpdate !== false
   saveJson('settings.json', settings)
   rebuildMenu()
 })
@@ -560,6 +723,9 @@ ipcMain.on('recents:clear', () => {
 ipcMain.on('app:ready', (_e, langs) => {
   languageItems = Array.isArray(langs) ? langs : []
   rebuildMenu()
+  if (settings.autoCheckUpdate !== false) {
+    setTimeout(() => { checkForUpdates({ manual: false }).catch(() => {}) }, 4000)
+  }
 })
 
 // ---------- 跨文件查找（Find in Files） ----------
@@ -773,6 +939,19 @@ function rebuildMenu() {
     {
       label: '帮助(&H)',
       submenu: [
+        { label: '检查更新…', click: () => send('check-update') },
+        {
+          label: '启动时自动检查更新',
+          type: 'checkbox',
+          checked: menuState.autoCheckUpdate,
+          click: (mi) => {
+            settings.autoCheckUpdate = !!mi.checked
+            menuState.autoCheckUpdate = !!mi.checked
+            saveJson('settings.json', settings)
+            send('auto-check-update', !!mi.checked)
+          }
+        },
+        { type: 'separator' },
         {
           label: '关于 ' + APP_NAME,
           click: () => {

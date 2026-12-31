@@ -1,6 +1,6 @@
 # Notepad DL
 
-轻量级代码文本编辑器，操作习惯接近 Notepad++。基于 Electron、Vue 3 与 CodeMirror 6，当前版本 **1.0.27**。
+轻量级代码文本编辑器，操作习惯接近 Notepad++。基于 Electron、Vue 3 与 CodeMirror 6，当前版本 **1.0.28**。
 
 中文界面，支持多标签、25 种语言语法高亮、查找替换、跨文件查找、文件树、函数列表、Markdown 预览、MySQL 执行和十六进制视图。可在 Windows 与 Linux（RPM）上使用。
 
@@ -14,6 +14,7 @@
 - **导航**：文件树、函数列表、文档小地图、转到行
 - **工具**：美化、JSON / Base64 / 哈希、Markdown 表格与图片、SQL 执行、文档比对、十六进制编辑
 - **界面**：暗色 / 亮色主题、自绘菜单、工具栏、可自定义快捷键
+- **更新**：启动后自动检查 GitHub Releases，也可在「帮助 → 检查更新…」手动检查
 
 ## 环境要求
 
@@ -244,6 +245,7 @@ node test-hex.cjs         # 十六进制视图核心
 node test-complete.mjs    # 自动补全（SQL 表名提取）
 node test-mdtable.cjs     # Markdown 表格生成
 node test-sqlsplit.cjs    # SQL 语句切分
+node test-update-check.cjs # 更新检查：版本比较与安装包挑选
 ```
 
 ## 目录结构
@@ -259,9 +261,14 @@ scripts/      升版、图标生成、RPM 打包与校验
 release/      打包产物（本地生成，不纳入 Git）
 ```
 
+## 更新
+
+启动约 4 秒后会向 [GitHub Releases](https://github.com/DL0702/notepad_dl/releases) 检查新版本。发现更新时提示下载对应安装包：Windows 为 NSIS 安装程序，Linux 为 RPM。可在「帮助」菜单关闭「启动时自动检查更新」，或跳过某个版本。
+
+发布新版本时，请创建带版本标签的 GitHub Release，并上传 `Notepad DL Setup <version>.exe` 与 `notepad-dl-<version>.x86_64.rpm`。
+
 ## 路线图
 
-- 自动更新（需要发布服务器或更新渠道）
 - 外部工具链格式化（clang-format、black）
 
 ## 许可证
