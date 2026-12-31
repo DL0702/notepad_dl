@@ -1,6 +1,6 @@
 # Notepad DL
 
-轻量级代码文本编辑器，操作习惯接近 Notepad++。基于 Electron、Vue 3 与 CodeMirror 6，当前版本 **1.0.28**。
+轻量级代码文本编辑器。基于 Electron、Vue 3 与 CodeMirror 6，当前版本 **1.0.28**。
 
 中文界面，支持多标签、25 种语言语法高亮、查找替换、跨文件查找、文件树、函数列表、Markdown 预览、MySQL 执行和十六进制视图。可在 Windows 与 Linux（RPM）上使用。
 
