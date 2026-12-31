@@ -1,0 +1,5 @@
+line1 foo here
+line2 bar foo baz
+foo again 123
+number 456
+final foo line

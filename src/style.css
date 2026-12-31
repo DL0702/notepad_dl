@@ -1,0 +1,174 @@
+:root {
+  --bg: #282c34;
+  --panel: #21252b;
+  --text: #9da5b4;
+  --border: #3a3f4b;
+  --accent: #61afef;
+  --ui-font-size: 12px;
+}
+
+body.light {
+  --bg: #ffffff;
+  --panel: #f3f3f3;
+  --text: #444444;
+  --border: #dddddd;
+  --accent: #1a73e8;
+}
+
+html, body, #app { height: 100%; margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  overflow: hidden;
+}
+
+#app { display: flex; flex-direction: column; }
+
+.editor-host { flex: 1; min-height: 0; overflow: hidden; }
+.editor-host .cm-editor { height: 100%; }
+.editor-host .cm-editor.cm-focused { outline: none; }
+
+.toast-wrap {
+  position: fixed;
+  /* 顶部 14px 会藏进菜单栏（28px、z-index 1140）后面，导致提示条上半截被盖住；
+     下移到菜单栏 + 工具栏（约 58px）之下完整显示，工具栏隐藏时仅多留些空隙 */
+  top: 64px;
+  right: 14px;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toast {
+  background: #31353f;
+  color: #d7dae0;
+  padding: 8px 14px;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  font-size: calc(var(--ui-font-size) + 1px);
+  max-width: 460px;
+}
+
+.toast.error { background: #5c2b2b; color: #ffb4b4; }
+.toast.warn { background: #5c4a2b; color: #ffd9a0; }
+
+body.light .toast { background: #ffffff; color: #333333; border: 1px solid #dddddd; }
+
+.editor-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+}
+
+.editor-main {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 主编辑器：隐藏粗原生纵向滚动条（改用小地图右缘的细滚动条），横向保留 */
+.editor-host .cm-scroller::-webkit-scrollbar:vertical { width: 0; }
+.editor-host .cm-scroller::-webkit-scrollbar { height: 10px; }
+.editor-host .cm-scroller::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 5px;
+}
+.editor-host .cm-scroller::-webkit-scrollbar-thumb:hover { background: var(--text); }
+
+.body-row {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+}
+
+.sidebar {
+  width: 230px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  min-height: 0;
+  overflow: hidden;
+}
+.side-sec {
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  flex: 1;
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+.side-sec:last-child { border-bottom: none; }
+.side-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.side-title { font-size: var(--ui-font-size); font-weight: 600; color: var(--text); flex: 1; }
+.side-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--ui-font-size);
+  border-radius: 4px;
+  padding: 1px 5px;
+  cursor: pointer;
+}
+.side-btn:hover { background: var(--border); }
+.side-empty { padding: 12px; font-size: var(--ui-font-size); color: var(--text); opacity: 0.7; }
+
+#print-area { display: none; }
+
+@media print {
+  body * { visibility: hidden !important; }
+  #print-area, #print-area * { visibility: visible !important; }
+  #print-area {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff;
+    color: #000000;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 10pt;
+  }
+  .ph { font-size: 12pt; font-weight: 700; margin-bottom: 8px; border-bottom: 1px solid #000; padding-bottom: 4px; }
+  .pl { white-space: pre-wrap; word-break: break-all; }
+  .pn { display: inline-block; min-width: 34px; margin-right: 10px; text-align: right; color: #888; }
+  @page { margin: 15mm; }
+}
+
+.cm-indent-guide {
+  box-shadow: -1px 0 0 rgba(255, 255, 255, 0.10);
+}
+body.light .cm-indent-guide {
+  box-shadow: -1px 0 0 rgba(0, 0, 0, 0.10);
+}
+
+.cm-search-match {
+  background: rgba(249, 115, 22, 0.32);
+  border-radius: 2px;
+}
+body.light .cm-search-match { background: rgba(234, 88, 12, 0.25); }
+
+.cm-bookmark-line {
+  box-shadow: inset 3px 0 0 0 #e5c07b;
+  background: rgba(229, 192, 123, 0.08);
+}
+body.light .cm-bookmark-line {
+  box-shadow: inset 3px 0 0 0 #d97706;
+  background: rgba(217, 119, 6, 0.08);
+}

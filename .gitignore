@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+*.log
+.build-stamp.json
+.mimosa/
+.zcode/
+big-sample.hexbin
+big-sample.txt
